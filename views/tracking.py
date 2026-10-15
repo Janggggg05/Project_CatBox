@@ -217,7 +217,7 @@ def tracking_rd():
     df = pd.DataFrame(rows, index=range(1, len(rows) + 1))
 
     st.success("ประมวลผลสำเร็จ")
-    st.dataframe(df, use_container_width=True)
+    st.dataframe(df, width="stretch")
 
     #-------------------------------------
     #          Save to session
@@ -226,7 +226,6 @@ def tracking_rd():
         upsert_parcels(df.to_dict("records"))
 
         st.session_state["track_df"] = None
-        st.session_state["page"] = "Home"
         st.success("บันทึกข้อมูลลงฐานข้อมูลเรียบร้อย")
         st.rerun()
 

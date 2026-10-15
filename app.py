@@ -21,7 +21,6 @@ st.set_page_config(
 #-------------------------------------
 #    ตั้งค่า Cookie เดี๋ยวเว็บหาย
 #-------------------------------------
-import auth
 from auth import login,logout
 
 cookies = EncryptedCookieManager(

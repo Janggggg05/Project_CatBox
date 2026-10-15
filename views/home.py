@@ -42,7 +42,7 @@ def homepage_rd():
 #-------------------------------------
 #              UX/UI
 #-------------------------------------
-    st.markdown("## ยอดพัสดุทั้งหมดของคุณในเดือนนี้",text_alignment="center")
+    st.markdown("## ยอดพัสดุทั้งหมดของคุณ",text_alignment="center")
     st.space("small")
     
     col1,col2,col3,col4 = st.columns(4)
@@ -86,7 +86,7 @@ def homepage_rd():
                 df["ขนส่ง"].astype(str).str.lower().str.contains(keyword)
             ]
 
-    st.dataframe(show_df, use_container_width=True)
+    st.dataframe(show_df, width="stretch")
     st.space("medium")
     col8,col9 = st.columns(2)
     
@@ -97,15 +97,11 @@ def homepage_rd():
     with col8:
         st.markdown("### 📊 สถานะการจัดส่ง")
 
-        status_count = (
-            df["สถานะพัสดุ"]
-            .value_counts()
-            .reindex(["ส่งสำเร็จ", "จัดส่งไม่สำเร็จ"], fill_value=0)
-        )
-
+        # รวมทุกสถานะที่ยังไม่จบเป็น "กำลังจัดส่ง" ให้ตรงกับตัวเลขด้านบน
+        # (เดิมกราฟแสดงแค่สำเร็จ/ไม่สำเร็จ พัสดุที่กำลังส่งหายไปจากกราฟ)
         chart_df = pd.DataFrame({
-            "สถานะ": status_count.index,
-            "จำนวนพัสดุ": status_count.values
+            "สถานะ": ["กำลังจัดส่ง", "ส่งสำเร็จ", "จัดส่งไม่สำเร็จ"],
+            "จำนวนพัสดุ": [track_in, track_complete, track_fail]
         }).set_index("สถานะ")
 
         st.bar_chart(chart_df)
@@ -140,7 +136,7 @@ def homepage_rd():
                 "ชื่อผู้รับพัสดุ",
                 "ขนส่ง"
             ]],
-            use_container_width=True
+            width="stretch"
         )
     st.space("small")
     st.divider()
