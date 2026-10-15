@@ -14,7 +14,7 @@ load_dotenv()
 
 st.set_page_config(
     page_title="𝐂𝐚𝐭𝐁𝐨𝐱",
-    page_icon="C:/WorkandProject/NPL/Project_NLP/CatBoxLogo.png",
+    page_icon="📦",
     layout="wide"
 ) 
 
