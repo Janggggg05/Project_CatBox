@@ -1,0 +1,9 @@
+streamlit
+streamlit-option-menu
+streamlit-cookies-manager
+python-dotenv
+mysql-connector-python
+pandas
+openpyxl
+pypdf
+langchain-google-genai

@@ -2,10 +2,6 @@
 #          libary for use
 #-------------------------------------
 import streamlit as st 
-from dotenv import load_dotenv
-import os
-from streamlit_option_menu import option_menu
-from views.tracking import tracking_rd
 import pandas as pd
 from io import BytesIO
 from services.AI_Summary import build_summary,build_prompt,gemini_run
@@ -170,7 +166,9 @@ def homepage_rd():
         )
 
     with col12:
-        delete = st.button("🧹 ล้างข้อมูล")
+        # ปุ่มนี้ลบข้อมูลใน Database จริง (ไม่ใช่แค่ล้าง Session) จึงต้องยืนยันก่อน
+        confirm_delete = st.checkbox("ยืนยันการลบข้อมูลทั้งหมดในฐานข้อมูล")
+        delete = st.button("🧹 ล้างข้อมูล", disabled=not confirm_delete)
         if delete:
             clear_parcels()         
             st.session_state["track_df"] = None

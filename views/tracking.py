@@ -6,10 +6,10 @@ import os
 import pandas as pd
 from pypdf import PdfReader
 import json
+import re
 from langchain_google_genai import ChatGoogleGenerativeAI
 from dotenv import load_dotenv
-import mysql.connector
-from services.db_data import get_db_conn , upsert_parcel
+from services.db_data import get_db_conn, upsert_parcels
 load_dotenv()
 
 #-------------------------------------
@@ -62,6 +62,35 @@ def extract_text(file):
 
     else:
         return None
+
+#-------------------------------------
+#        AI output helpers
+#-------------------------------------
+def parse_ai_json(raw):
+    """ตัด ```json ... ``` และข้อความรอบ ๆ ออก แล้วแปลงเป็น dict
+
+    เดิมใช้ raw.replace("'", '"') ซึ่งทำให้ JSON พังเมื่อในข้อมูลมีเครื่องหมาย '
+    (เช่น ชื่อหรือที่อยู่) จึงเปลี่ยนมาตัดเอาเฉพาะช่วง { ... } แทน
+    """
+    raw = raw.strip().replace("```json", "").replace("```", "")
+    match = re.search(r"\{.*\}", raw, re.DOTALL)
+    if not match:
+        raise ValueError("AI ไม่ได้ตอบกลับเป็น JSON")
+    return json.loads(match.group(0))
+
+
+def dedupe_parcels(parcels):
+    """Deduplication: เลขพัสดุเดียวกันอาจถูกดึงซ้ำหลายครั้งจากเอกสารเดียว
+    (เช่น เลขเดียวปรากฏทั้งในหัวตารางและในรายการ) เก็บไว้แค่รายการแรก"""
+    seen = set()
+    unique = []
+    for item in parcels:
+        tracking = str(item.get("Tracking Number", "")).strip().upper()
+        if not tracking or tracking == "ไม่ระบุ" or tracking in seen:
+            continue
+        seen.add(tracking)
+        unique.append({**item, "Tracking Number": tracking})
+    return unique
 
 #-------------------------------------
 #          AI Setting
@@ -124,7 +153,10 @@ def tracking_rd():
     {{
       "Tracking Number": string,
       "ชื่อผู้รับพัสดุ": string,
-      "ที่อยู่": string
+      "ที่อยู่": string,
+      "สถานะการจัดส่ง": string,
+      "อัปเดตล่าสุด": string,
+      "ขนส่ง": string
     }}
   ]
 }}
@@ -132,13 +164,11 @@ def tracking_rd():
 เอกสาร:
 {text_data}
 """
-    raw = ai_extract_parcels(prompt).strip()
-    raw = raw.replace("```json", "").replace("```", "").strip()
-    raw = raw.replace("'", '"')
+    raw = ai_extract_parcels(prompt)
 
     try:
-        data = json.loads(raw)
-    except Exception:
+        data = parse_ai_json(raw)
+    except (ValueError, json.JSONDecodeError):
         st.warning("ไม่สามารถประมวลผลข้อมูลจาก AI ได้")
         return
 
@@ -151,12 +181,14 @@ def tracking_rd():
     #          DB Lookup
     #-------------------------------------
     rows = []
+    parcels = data.get("parcels", [])
+    unique_parcels = dedupe_parcels(parcels)
 
-    for item in data.get("parcels", []):
-        tracking = item.get("Tracking Number", "").strip()
+    if len(unique_parcels) < len(parcels):
+        st.caption(f"ตัดเลขพัสดุที่ซ้ำหรือว่างออก {len(parcels) - len(unique_parcels)} รายการ")
 
-        if not tracking:
-            continue
+    for item in unique_parcels:
+        tracking = item["Tracking Number"]
 
         db_data = parcel_db(tracking)
 
@@ -191,8 +223,7 @@ def tracking_rd():
     #          Save to session
     #-------------------------------------
     if st.button("บันทึกข้อมูล"):
-        for _, row in df.iterrows():
-            upsert_parcel(row)
+        upsert_parcels(df.to_dict("records"))
 
         st.session_state["track_df"] = None
         st.session_state["page"] = "Home"
